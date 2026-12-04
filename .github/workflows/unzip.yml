@@ -1,0 +1,41 @@
+name: Unzip project
+on:
+  push:
+    paths:
+      - "**.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          set -euo pipefail
+          zipfile=$(find . -maxdepth 2 -name "*.zip" -print -quit || true)
+          if [ -z "${zipfile}" ]; then
+            echo "no zip"
+            exit 0
+          fi
+          rm -rf /tmp/unpacked
+          mkdir -p /tmp/unpacked
+          unzip -o "$zipfile" -d /tmp/unpacked
+          rm -f "$zipfile"
+          mapfile -t entries < <(find /tmp/unpacked -mindepth 1 -maxdepth 1)
+          if [ "\( {#entries[@]}" -eq 1 ] && [ -d " \){entries[0]}" ]; then
+            src="${entries[0]}"
+          else
+            src=/tmp/unpacked
+          fi
+          cp -a "$src"/. .
+          rm -rf node_modules .vercel screenshots artifacts .grok .tanstack
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "Unpack project zip"
+          git push
